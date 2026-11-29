@@ -134,13 +134,8 @@ public class TemplateService {
         Subscription subscription = subscriptionRepository.findByOrganizationId(organizationId)
                 .orElseThrow(() -> new RuntimeException("Suscripción no encontrada"));
 
-        long maxSlotsPermitted = subscription.getMaxUsers();
-
-        double slotsUsagePercentage = 0.0;
-        if (maxSlotsPermitted > 0) {
-            slotsUsagePercentage = ((double) totalTemplates / maxSlotsPermitted) * 100;
-            slotsUsagePercentage = Math.round(slotsUsagePercentage * 100.0) / 100.0;
-        }
+        long maxTemplateSlots = resolveMaxTemplateSlots(subscription.getPlanType());
+        double slotsUsagePercentage = calculateUsagePercentage(totalTemplates, maxTemplateSlots);
 
         java.util.Map<String, Object> stats = new java.util.HashMap<>();
         stats.put("totalTemplates", totalTemplates);
@@ -148,6 +143,21 @@ public class TemplateService {
         stats.put("slotsUsagePercentage", slotsUsagePercentage);
 
         return stats;
+    }
+
+    private long resolveMaxTemplateSlots(PlanType planType) {
+        if (planType == PlanType.FREE) {
+            return 5L;
+        }
+        return -1L; // Sin límite fijo de plantillas en planes de pago
+    }
+
+    private double calculateUsagePercentage(long totalTemplates, long maxTemplateSlots) {
+        if (maxTemplateSlots <= 0 || totalTemplates <= 0) {
+            return 0.0;
+        }
+        double percentage = ((double) totalTemplates / maxTemplateSlots) * 100.0;
+        return Math.round(Math.min(100.0, percentage) * 100.0) / 100.0;
     }
 
     public Template getTemplateById(Long id) {
